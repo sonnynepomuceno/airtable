@@ -1,0 +1,122 @@
+I'll set up a short task list to structure the deliverables, then start with backend technology recommendations.
+
+Updated todo list and thought for 35s
+I'm going to create a structured todo list for the requested deliverables and try to fetch the linked code to inform recommendations.
+
+Updated todo list and searched the web and thought for 63s
+I couldn’t fetch the linked Drive code from this environment, so I’ll proceed with a best-practice architecture and plan for a YouTube competitors dashboard, noting assumptions and where we’d tailor specifics after code review.
+
+Backend Suggestions
+NestJS (Node.js, TypeScript) as primary backend
+Scalability: Opinionated modular architecture, DI, ready for microservices if needed; horizontal scaling on Cloud Run/GKE/EKS.
+Performance: Excellent for I/O-bound workloads (YouTube API calls, DB access). BullMQ + Redis for resilient background jobs and rate-limit friendly batching.
+Compatibility: Shared types with a React/Next.js frontend, mature Google APIs clients, rich ecosystem (Prisma, class-validator, Swagger).
+Complementary components
+Redis: Caching, distributed locks, rate limiting, job queues.
+PostgreSQL: Primary OLTP store (channels, videos, users, OAuth grants, metrics snapshots).
+ClickHouse (or BigQuery on GCP): Fast aggregations on time-series analytics (retention, velocity curves, cohort views).
+Optional Python workers (FastAPI/Celery) later for ML/NLP enrichment; keep initial MVP mono-language (TypeScript) to reduce complexity.
+Tool Stack Recommendations
+Frontend
+Next.js 15 (App Router), React 18, Server Actions for secure mutations.
+Tailwind CSS + shadcn/ui for rapid, consistent UI.
+TanStack Query for data fetching/caching; react-hook-form + Zod for robust forms.
+Charting: ECharts or Vega-Lite (powerful, flexible), with lightweight presets for common KPIs.
+Backend
+NestJS: REST first; consider GraphQL only if client needs complex aggregations via single round-trip.
+Prisma ORM with PostgreSQL; class-validator + class-transformer; Swagger/OpenAPI.
+BullMQ + Redis for ingestion, backfill, refresh jobs; CRON via Nest Schedule or Cloud Scheduler.
+Google APIs: YouTube Data API v3, YouTube Analytics API; googleapis Node client.
+Data/Infra
+PostgreSQL (Cloud SQL/Aurora); Redis (Memorystore/ElastiCache).
+ClickHouse Cloud or BigQuery for analytics; object storage (GCS/S3) for assets/exports.
+DevOps/Observability
+Docker; CI/CD via GitHub Actions.
+Deploy: GCP Cloud Run or GKE. IaC with Terraform. Secrets via GCP Secret Manager.
+Monitoring: OpenTelemetry, Prometheus, Grafana, Loki; Sentry for FE/BE error tracking.
+Security: Trivy (image scan), Dependabot, SBOM (CycloneDX), Sigstore Cosign for image signing.
+QA/Testing
+ESLint, Prettier, commitlint + Husky.
+Vitest/Jest (unit), Supertest (API), Playwright (E2E), k6 (load tests).
+Project Estimation
+Phase 0: Discovery & codebase review — 3–5 days
+Phase 1: Architecture & environment setup (repo, CI, envs, Terraform skeleton) — 4–6 days
+Phase 2: Google Cloud project + OAuth consent, scopes, secrets, test users — 2–4 days
+Phase 3: Data model & migrations (users, channels, videos, metrics) — 3–5 days
+Phase 4: Ingestion services (public competitor data via Data API) — 7–10 days
+Phase 5: Analytics store (ClickHouse/BigQuery), aggregation pipelines — 6–9 days
+Phase 6: Backend API (KPIs, trends, cohorts, search) — 8–12 days
+Phase 7: Frontend dashboard (lists, detail views, charts, filters) — 10–15 days
+Phase 8: OAuth-based “My Channel” advanced analytics — 5–8 days
+Phase 9: Caching, rate limiting, performance tuning — 3–5 days
+Phase 10: Security hardening, compliance baseline — 3–5 days
+Phase 11: CI/CD to staging/prod, blue/green rollout — 3–5 days
+Phase 12: QA, bug bash, polish, docs — 5–8 days
+MVP range: ~8–12 weeks with 2–3 engineers; variability depends on analytics depth and infra choice.
+Enhancements & Considerations
+Competitor analytics realism
+True “advanced” metrics (retention curves, traffic sources, watch time) require OAuth from the channel owner. For competitors, use only public metrics and infer proxies (e.g., view velocity, estimated engagement).
+YouTube Advanced Analytics integration (requires OAuth)
+Scopes: https://www.googleapis.com/auth/yt-analytics.readonly, https://www.googleapis.com/auth/youtube.readonly.
+Use OAuth 2.0 PKCE for browser initiation; complete server-side; store refresh tokens securely; rotate and revoke on request.
+Handle multi-tenant linking: user ↔ channel(s) mapping, per-user token storage, granular consent and token lifecycle.
+Data enrichment
+Transcripts via Captions API; fallback ASR (e.g., Whisper) for missing captions if allowed.
+NLP: topic clustering, named entities, sentiment, language detection; embeddings for semantic search.
+Velocity and decay models for forecasting; anomaly detection for content performance spikes.
+UX features
+Watchlists, saved filters, alerts (email/webhook/Slack) for milestones (e.g., video hits 100k views).
+Compare mode (A/B channels, time normalization, cohort by upload week).
+Export CSV/Parquet; scheduled reports to Cloud Storage.
+Accessibility (WCAG 2.1 AA), localization, dark mode.
+Security & Compliance
+OAuth and auth
+Least-privilege scopes; PKCE; short-lived access tokens; store refresh tokens server-side httpOnly, secure, SameSite=Strict cookies for sessions.
+Token encryption with AES-256-GCM; keys in KMS; rotation schedule; audit key access.
+App security
+Strict input validation (Zod/DTOs), output encoding, CSP, HSTS, SRI, SSRF-safe image proxy, CSRF protection for state-changing routes.
+Per-user and global rate limiting; circuit breakers and exponential backoff for Google APIs.
+RBAC, admin MFA, audit logs for sensitive actions; secure headers throughout.
+Data protection and compliance
+Encryption at rest (cloud-managed), backups with PITR; retention policies; DSR/DSAR workflows (GDPR/CCPA).
+Publish privacy policy, data map, and breach response plan.
+Supply-chain: pin deps, Dependabot, SAST/DAST in CI, SBOM, signed images, provenance.
+Deployment Strategy
+Environments: dev, staging, prod with separate projects/secrets.
+Build and release
+GitHub Actions: lint/test → build → image scan → push → deploy (staging) → smoke tests → promote to prod.
+Database migrations: expand/contract strategy with backward-compatible deployments.
+Runtime
+Cloud Run (simple) or GKE (flexibility). Autoscaling by concurrency/CPU. Redis via Memorystore, Postgres via Cloud SQL, ClickHouse Cloud/BigQuery.
+Blue/green or canary with traffic splitting (Cloud Run revisions or GKE service mesh).
+Networking and delivery
+CDN for static assets (Vercel or Cloud CDN), regional deployments near users, custom domain with managed TLS.
+Observability
+OpenTelemetry traces, metrics in Prometheus, logs in Loki/Cloud Logging, SLO dashboards in Grafana. On-call alerts via PagerDuty/Opsgenie.
+Architecture Diagram (ASCII)
+[Next.js (SSR/SPA)]
+      |
+      v
+[API Gateway - NestJS] --(JWT/OAuth sessions)--> [Auth Service]
+      |                         |
+      |---- REST/Graph -----> [Core Services (NestJS modules)]
+      |                         |
+      |                         +--> [Redis] (cache, queues, rate limit)
+      |                         +--> [PostgreSQL] (OLTP)
+      |                         +--> [ClickHouse/BigQuery] (analytics)
+      |
+      +----> [Jobs (BullMQ Workers)] --calls--> [YouTube Data API/Analytics API]
+                              |
+                              +--> [Object Storage] (exports, assets)
+OAuth Flow (ASCII)
+User -> Frontend -> Backend OAuth start (PKCE) -> Google Consent
+Google -> Backend callback -> Exchange code -> Store refresh token (KMS-encrypted)
+Backend -> Schedule backfill jobs -> Fetch Analytics API -> Persist (OLTP/Analytics DB)
+Frontend -> Query metrics -> Render dashboards
+Estimated Timelines (Milestones)
+Foundation: environments, CI/CD, Terraform, OAuth consent: 1.5–2 weeks
+Ingestion MVP (public competitor data) + schema + APIs: 3–4 weeks
+Analytics store + aggregations + charts: 2–3 weeks
+OAuth “My Channel” advanced metrics: 1–1.5 weeks
+Hardening, performance, QA, launch: 1.5–2 weeks
+Total MVP: ~8–12 weeks
